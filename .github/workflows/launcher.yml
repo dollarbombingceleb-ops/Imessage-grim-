@@ -1,0 +1,27 @@
+name: Build launcher APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    if: github.ref == 'refs/heads/launcher'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: launcher-keystore-v1 }
+      - run: gradle testDebugUnitTest assembleDebug --stacktrace
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk iOSLauncher.apk
+          gh release create "launcher-${{ github.run_number }}" iOSLauncher.apk --prerelease --title "iOS Launcher build ${{ github.run_number }}" --notes "Test build" --target "${{ github.sha }}"
+          mkdir /tmp/out && cp iOSLauncher.apk /tmp/out/ && cd /tmp/out
+          git init -q -b launcher-apk && git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "launcher build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" launcher-apk
