@@ -27,7 +27,15 @@ import android.provider.Telephony.Sms
 import android.text.format.DateUtils
 import kotlinx.coroutines.awaitCancellation
 
-private fun time(t: Long) = DateUtils.getRelativeTimeSpanString(t).toString()
+private fun time(t: Long): String {
+    fun format(p: String) = java.text.SimpleDateFormat(p, java.util.Locale.getDefault()).format(java.util.Date(t))
+    return when {
+        DateUtils.isToday(t) -> format("h:mm a")
+        DateUtils.isToday(t + DateUtils.DAY_IN_MILLIS) -> "Yesterday"
+        System.currentTimeMillis() - t < 6 * DateUtils.DAY_IN_MILLIS -> format("EEEE")
+        else -> format("dd/MM/yy")
+    }
+}
 
 @Composable
 fun Avatar(contact: Contact, size: Int) {
@@ -65,9 +73,9 @@ fun ConversationList(all: List<Msg>, prefs: Prefs, onOpen: (String) -> Unit, onN
     val unread = remember(all) { all.filter { !it.read && !it.outgoing }.map { it.thread }.toSet() }
 
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Link("Settings", onClick = onSettings)
-            Link("✎", 24, onNew)
+            Box(Modifier.clickable(onClick = onNew).padding(12.dp)) { Icon(Glyph.COMPOSE, c.blue, 26) }
         }
         T("Messages", 34, weight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 16.dp))
         BasicTextField(query, { query = it }, singleLine = true,
@@ -119,148 +127,8 @@ fun ConversationList(all: List<Msg>, prefs: Prefs, onOpen: (String) -> Unit, onN
     }
 }
 
-class Bubble(private val out: Boolean, private val tail: Boolean) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = with(density) { 18.dp.toPx() }
-        val t = with(density) { 6.dp.toPx() }
-        val left = if (out) 0f else t
-        val right = if (out) size.width - t else size.width
-        val body = Path().apply {
-            addRoundRect(androidx.compose.ui.geometry.RoundRect(left, 0f, right, size.height,
-                androidx.compose.ui.geometry.CornerRadius(minOf(r, size.height / 2))))
-        }
-        if (!tail) return Outline.Generic(body)
-        val x = if (out) right else left
-        val d = if (out) 1f else -1f
-        val tip = Path().apply {
-            moveTo(x, size.height - r)
-            quadraticTo(x, size.height - t / 2, x + d * t, size.height)
-            quadraticTo(x - d * t, size.height, x - d * r * 0.7f, size.height - t)
-            close()
-        }
-        return Outline.Generic(Path.combine(PathOperation.Union, body, tip))
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack: () -> Unit,
-         onCall: () -> Unit, onForward: (String) -> Unit, onChanged: () -> Unit) {
-    val c = LocalColors.current
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val focus = LocalFocusManager.current
-    val contact = Repo.contact(context, address)
-    val thread = remember(address) { runCatching { Repo.threadId(context, address) }.getOrDefault(-1L) }
-    val messages = remember(all, thread) { all.filter { it.thread == thread } }   // newest first
-    var field by remember(address) {
-        val start = initial.ifEmpty { prefs.draft(address) }
-        mutableStateOf(TextFieldValue(start, TextRange(start.length)))
-    }
-    var typing by remember { mutableStateOf(false) }
-    var confetti by remember { mutableIntStateOf(0) }
-    var reactions by remember { mutableIntStateOf(0) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val list = rememberLazyListState()
-
-    LaunchedEffect(messages.firstOrNull()?.id) {
-        list.animateScrollToItem(0)
-        Repo.markRead(context, thread)
-        Notifier.cancel(context, thread)
-    }
-    fun update(v: TextFieldValue) { field = v; prefs.setDraft(address, v.text) }
-    fun send(party: Boolean) {
-        if (field.text.isBlank()) return
-        if (Repo.send(context, address, field.text)) {
-            update(TextFieldValue("")); error = null
-            if (party) confetti++
-            onChanged()
-        } else error = "Not sent. Make Messages your default SMS app and check the number."
-    }
-    androidx.activity.compose.BackHandler(typing) { focus.clearFocus() }
-
-    Box {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().glass(), verticalAlignment = Alignment.CenterVertically) {
-                Link("‹", 34, onBack)
-                Column(Modifier.weight(1f).padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(contact, 40)
-                    T(contact.name, 13, lines = 1)
-                }
-                Link("✆", 26, onCall)
-            }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, reverseLayout = true,
-                contentPadding = PaddingValues(10.dp)) {
-                itemsIndexed(messages, key = { _, m -> m.id }) { i, m ->
-                    val older = messages.getOrNull(i + 1)
-                    val newer = messages.getOrNull(i - 1)
-                    val tail = newer == null || !sameGroup(m.outgoing, m.date, newer.outgoing, newer.date)
-                    var menu by remember { mutableStateOf(false) }
-                    val reaction = remember(reactions, m.id) { prefs.reaction(m.id) }
-                    Column(Modifier.fillMaxWidth().animateItem().padding(bottom = if (tail) 8.dp else 2.dp),
-                        horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start) {
-                        if (older == null || m.date - older.date > 900_000)
-                            T(time(m.date), 12, c.secondary, modifier = Modifier.align(Alignment.CenterHorizontally).padding(8.dp))
-                        Box {
-                            Box(Modifier.widthIn(max = 290.dp).clip(Bubble(m.outgoing, tail))
-                                .background(if (m.outgoing) c.blue else c.incoming)
-                                .combinedClickable(onClick = {}, onLongClick = { menu = true })
-                                .padding(start = if (m.outgoing) 13.dp else 19.dp, end = if (m.outgoing) 19.dp else 13.dp, top = 8.dp, bottom = 8.dp)) {
-                                T(m.body, color = if (m.outgoing) Color.White else c.text)
-                            }
-                            DropdownMenu(menu, { menu = false }) {
-                                Row { listOf("❤️", "👍", "👎", "😂", "‼️", "❓").forEach { e ->
-                                    T(e, 22, modifier = Modifier.clickable {
-                                        prefs.setReaction(m.id, if (reaction == e) null else e); reactions++; menu = false
-                                    }.padding(7.dp))
-                                } }
-                                DropdownMenuItem({ Text("Copy") }, { clipboard.setText(androidx.compose.ui.text.AnnotatedString(m.body)); menu = false })
-                                DropdownMenuItem({ Text("Forward") }, { menu = false; onForward(m.body) })
-                                DropdownMenuItem({ Text("Delete") }, { menu = false; Repo.delete(context, m.id); onChanged() })
-                            }
-                        }
-                        if (reaction != null) T("$reaction  only on this phone", 12, c.secondary)
-                        if (m.type == Sms.MESSAGE_TYPE_FAILED) T("Not Delivered", 12, Color.Red)
-                        else if (i == 0 && m.outgoing) T(when {
-                            m.type != Sms.MESSAGE_TYPE_SENT -> "Sending…"
-                            m.status == Sms.STATUS_COMPLETE -> "Delivered"
-                            else -> "Sent"
-                        }, 12, c.secondary)
-                    }
-                }
-            }
-            error?.let { T(it, 13, Color.Red, modifier = Modifier.padding(12.dp, 4.dp)) }
-            Row(Modifier.fillMaxWidth().glass().padding(8.dp), verticalAlignment = Alignment.Bottom) {
-                val input = @Composable {
-                    BasicTextField(field, { update(it) }, maxLines = 5,
-                        textStyle = TextStyle(color = c.text, fontSize = 17.sp), cursorBrush = SolidColor(c.blue),
-                        modifier = Modifier.weight(1f).onFocusChanged { typing = it.isFocused }
-                            .border(1.dp, c.line, RoundedCornerShape(20.dp)).padding(14.dp, 9.dp),
-                        decorationBox = { inner -> Box { if (field.text.isEmpty()) T("Text Message", color = c.secondary); inner() } })
-                }
-                // Holding back the session stops the system keyboard opening for this field only.
-                if (prefs.iosKeyboard) InterceptPlatformTextInput({ _, _ -> awaitCancellation() }) { input() } else input()
-                if (field.text.isNotBlank()) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(c.blue)
-                        .combinedClickable(onClick = { send(false) }, onLongClick = { send(true) }),
-                        contentAlignment = Alignment.Center) { T("↑", 22, Color.White, FontWeight.Bold) }
-                }
-            }
-            if (prefs.iosKeyboard && typing) {
-                val before = field.text.take(field.selection.min)
-                fun apply(e: Edit) = update(TextFieldValue(e.text, TextRange(e.cursor)))
-                IosKeyboard(shouldCapitalise(before), prefs.haptics,
-                    onText = { apply(insertText(field.text, field.selection.start, field.selection.end, it)) },
-                    onDelete = { apply(backspace(field.text, field.selection.start, field.selection.end)) })
-            }
-        }
-        if (confetti > 0) Confetti(confetti)
-    }
-}
-
-@Composable
-private fun Confetti(run: Int) {
+fun Confetti(run: Int) {
     val progress = remember(run) { Animatable(0f) }
     LaunchedEffect(run) { progress.animateTo(1f, tween(2500, easing = LinearEasing)) }
     if (progress.value >= 1f) return

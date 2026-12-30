@@ -29,6 +29,8 @@ class Prefs(c: Context) {
     fun setDraft(a: String, v: String) = p.edit().putString("draft_$a", v).apply()
     fun pinned(t: Long) = p.getBoolean("pin_$t", false)
     fun togglePin(t: Long) = p.edit().putBoolean("pin_$t", !pinned(t)).apply()
+    fun starred(id: Long) = p.getBoolean("star_$id", false)
+    fun toggleStar(id: Long) = p.edit().putBoolean("star_$id", !starred(id)).apply()
     fun reaction(id: Long) = p.getString("react_$id", null)
     fun setReaction(id: Long, v: String?) = p.edit().putString("react_$id", v).apply()
 }

@@ -18,4 +18,10 @@ class CoreTest {
         assertFalse(sameGroup(true, 0, false, 1))
         assertFalse(sameGroup(true, 0, true, 60_000))
     }
+    @Test fun suggestions() {
+        assertEquals(listOf("I", "The", "I'm"), suggest("hi "))
+        assertEquals("Hel", suggest("Hel")[0])
+        assertEquals("Hello", suggest("Hel")[1])
+        assertEquals(listOf("abraham"), vocabulary(listOf("Abraham, abraham ok")))
+    }
 }

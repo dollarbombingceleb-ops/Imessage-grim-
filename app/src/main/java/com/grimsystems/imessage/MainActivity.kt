@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.*
 import android.provider.ContactsContract
 import android.provider.Telephony
+import android.speech.RecognizerIntent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -39,6 +41,17 @@ class MainActivity : ComponentActivity() {
     private var version by mutableIntStateOf(0)
     private var unlocked by mutableStateOf(false)
     private var authenticating = false
+    private var dictated by mutableStateOf<String?>(null)
+    private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        dictated = it.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+    }
+
+    private fun dictate() {
+        runCatching {
+            voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM))
+        }.onFailure { Toast.makeText(this, "Voice typing is not available on this phone", Toast.LENGTH_SHORT).show() }
+    }
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) { version++ }
@@ -145,7 +158,8 @@ class MainActivity : ComponentActivity() {
                 when (s) {
                     "chat" -> Chat(address, all, prefs, initial, { screen = "list" },
                         { startSafely(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))) },
-                        { initial = it; number = ""; screen = "new" }, { version++ })
+                        { initial = it; number = ""; screen = "new" }, { version++ },
+                        dictated, { dictated = null }, { dictate() })
                     "new" -> NewMessage()
                     "settings" -> Settings(settingsChanged)
                     else -> ConversationList(all, prefs, { address = it; initial = ""; screen = "chat" },
@@ -200,7 +214,7 @@ class MainActivity : ComponentActivity() {
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
                 }
                 Link("Grant permissions") { askPermissions() }
-                T("Messages 0.1. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
+                T("Messages 0.2. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
                     13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
             }
         }
