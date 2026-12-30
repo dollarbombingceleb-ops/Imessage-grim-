@@ -22,6 +22,7 @@ class Prefs(c: Context) {
     val p = c.getSharedPreferences("prefs", Context.MODE_PRIVATE)
     var theme get() = p.getInt("theme", 0); set(v) = p.edit().putInt("theme", v).apply()
     var iosKeyboard get() = p.getBoolean("kb", true); set(v) = p.edit().putBoolean("kb", v).apply()
+    var iosStatusBar get() = p.getBoolean("status", true); set(v) = p.edit().putBoolean("status", v).apply()
     var haptics get() = p.getBoolean("haptics", true); set(v) = p.edit().putBoolean("haptics", v).apply()
     var hidePreviews get() = p.getBoolean("hide", false); set(v) = p.edit().putBoolean("hide", v).apply()
     var appLock get() = p.getBoolean("lock", false); set(v) = p.edit().putBoolean("lock", v).apply()

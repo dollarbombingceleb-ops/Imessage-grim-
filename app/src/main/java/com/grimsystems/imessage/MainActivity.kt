@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.*
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.*
 
 class MainActivity : ComponentActivity() {
@@ -125,16 +127,25 @@ class MainActivity : ComponentActivity() {
         val dark = when (prefs.theme) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
         SideEffect {
             WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (prefs.iosStatusBar) hide(WindowInsetsCompat.Type.statusBars())
+                else show(WindowInsetsCompat.Type.statusBars())
                 isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark
             }
         }
         val colors = if (dark) Dark else Light
         CompositionLocalProvider(LocalColors provides colors) {
             MaterialTheme(if (dark) darkColorScheme(primary = colors.blue) else lightColorScheme(primary = colors.blue)) {
-                Box(Modifier.fillMaxSize().background(colors.bg).safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().background(colors.bg)) {
+                  val bar = prefs.iosStatusBar
+                  if (bar) IosStatusBar()
+                  Box(Modifier.weight(1f).fillMaxWidth().then(
+                      if (bar) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                      else Modifier.safeDrawingPadding())) {
                     if (prefs.appLock && !unlocked) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Link("Unlock Messages", 20) { authenticate() }
                     } else Content { settingsVersion++ }
+                  }
                 }
             }
         }
@@ -206,6 +217,7 @@ class MainActivity : ComponentActivity() {
                         Switch(on, { set(it); done() })
                     }
                 toggle("iPhone-style keyboard", prefs.iosKeyboard) { prefs.iosKeyboard = it }
+                toggle("iPhone-style status bar", prefs.iosStatusBar) { prefs.iosStatusBar = it }
                 toggle("Keyboard haptics", prefs.haptics) { prefs.haptics = it }
                 toggle("Hide notification previews", prefs.hidePreviews) { prefs.hidePreviews = it }
                 toggle("App lock (screen lock)", prefs.appLock) { prefs.appLock = it; unlocked = true }
@@ -214,7 +226,7 @@ class MainActivity : ComponentActivity() {
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
                 }
                 Link("Grant permissions") { askPermissions() }
-                T("Messages 0.2. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
+                T("Messages 0.3. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
                     13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
             }
         }
