@@ -20,3 +20,10 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk Messages.apk
           gh release create "build-${{ github.run_number }}" Messages.apk --prerelease --title "Messages build ${{ github.run_number }}" --notes "Test build" --target "${{ github.sha }}"
+      - name: Copy APK to the apk branch
+        run: |
+          mkdir /tmp/out && cp Messages.apk /tmp/out/ && cd /tmp/out
+          git init -q -b apk
+          git add Messages.apk
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
