@@ -256,9 +256,9 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
                 .clickable { close() }.padding(12.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = side) {
                 Row(Modifier.glass(30.dp).horizontalScroll(rememberScrollState()).padding(6.dp)) {
                     listOf("👍", "❤️", "😂", "😮", "😢", "🙏", "👎", "❓").forEach { e ->
-                        T(e, 28, modifier = Modifier.clickable {
+                        T(e, 24, modifier = Modifier.clickable {
                             prefs.setReaction(m.id, if (prefs.reaction(m.id) == e) null else e); marks++; close()
-                        }.padding(7.dp))
+                        }.padding(4.dp))
                     }
                 }
                 Spacer(Modifier.height(10.dp))

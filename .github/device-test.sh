@@ -29,7 +29,7 @@ sleep 5
 adb shell am start -n $pkg/.MainActivity; shot 1-inbox 10
 tap "tonight"; shot 2-chat
 tap "Text Message"; shot 3-keyboard
-for w in H E Y; do tap "$w"; done; shot 4-typed 2
+for w in H e y; do tap "$w"; done; shot 4-typed 2
 tap "Send"; shot 4b-sent 6
 adb shell input keyevent 4; sleep 1
 xy_msg="tonight"
