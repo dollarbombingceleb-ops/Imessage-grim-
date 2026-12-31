@@ -1,0 +1,4 @@
+<resources>
+    <color name="call_green">#34C759</color>
+    <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar" />
+</resources>

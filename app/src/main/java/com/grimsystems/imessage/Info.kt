@@ -68,7 +68,8 @@ fun ContactInfo(address: String, prefs: Prefs, onBack: () -> Unit, onDeleted: ()
         }
         Avatar(contact, 100)
         T(contact.name, 28, weight = FontWeight.Bold, modifier = Modifier.padding(16.dp, 8.dp))
-        Box(Modifier.size(58.dp).glass(29.dp).clickable { start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))) },
+        Box(Modifier.size(58.dp).glass(29.dp).clickable { val dial = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null)).putExtra("confirm", true)
+            runCatching { context.startActivity(Intent(dial).setPackage("com.grimsystems.phone")) }.onFailure { start(dial) } },
             contentAlignment = Alignment.Center) { Icon(Glyph.PHONE, c.blue, 26) }
         card {
             Column(Modifier.padding(18.dp, 10.dp)) { T("phone", 13, c.secondary); T(address) }

@@ -10,8 +10,8 @@ android {
         applicationId = "com.grimsystems.imessage"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
     }
     // Release is the smooth build to install. It uses the same key so updates install over each other.
     buildTypes {
@@ -22,6 +22,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+    sourceSets["main"].java.srcDir("../shared")
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

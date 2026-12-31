@@ -100,6 +100,13 @@ class MainActivity : ComponentActivity() {
         if (intent == null) unlocked = true else { authenticating = true; unlock.launch(intent) }
     }
 
+    /** Opens our Phone app if it is installed, otherwise whatever dialer the phone has. */
+    private fun callVia(number: String) {
+        val dial = Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)).putExtra("confirm", true)
+        runCatching { startActivity(Intent(dial).setPackage("com.grimsystems.phone")) }
+            .onFailure { runCatching { startActivity(dial) } }
+    }
+
     private fun handle(i: Intent) {
         val data = i.data?.takeIf { it.scheme in listOf("sms", "smsto", "mms", "mmsto") }
         val target = i.getStringExtra("address") ?: data?.schemeSpecificPart?.substringBefore('?')
@@ -170,7 +177,7 @@ class MainActivity : ComponentActivity() {
             }, label = "nav") { s ->
                 when (s) {
                     "chat" -> Chat(address, all, prefs, initial, { screen = "list" },
-                        { startSafely(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))) },
+                        { callVia(address) },
                         { initial = it; number = ""; screen = "new" }, { version++ },
                         dictated, { dictated = null }, { dictate() }, { screen = "info" })
                     "info" -> ContactInfo(address, prefs, { screen = "chat" }, { screen = "list"; version++ }, { version++ })

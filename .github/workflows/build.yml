@@ -15,20 +15,25 @@ jobs:
         uses: actions/cache@v4
         with: { path: ~/.android/debug.keystore, key: debug-keystore-v1 }
       - run: gradle testDebugUnitTest assembleDebug assembleRelease --stacktrace
+      - name: Collect the APKs
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk dist/Messages.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Messages-debug.apk
+          cp phone/build/outputs/apk/release/phone-release.apk dist/Phone.apk
+          cp phone/build/outputs/apk/debug/phone-debug.apk dist/Phone-debug.apk
       - uses: actions/upload-artifact@v4
-        with: { name: Messages-apk, path: app/build/outputs/apk/**/*.apk }
+        with: { name: apks, path: dist/*.apk }
       - name: Publish APK as a direct download
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk Messages.apk
-          cp app/build/outputs/apk/debug/app-debug.apk Messages-debug.apk
-          gh release create "build-${{ github.run_number }}" Messages.apk Messages-debug.apk --prerelease --title "Messages build ${{ github.run_number }}" --notes "Test build" --target "${{ github.sha }}"
+          gh release create "build-${{ github.run_number }}" dist/*.apk --prerelease --title "Build ${{ github.run_number }}" --notes "Test build" --target "${{ github.sha }}"
       - name: Copy APK to the apk branch
         run: |
-          mkdir /tmp/out && cp Messages.apk /tmp/out/ && cd /tmp/out
+          mkdir /tmp/out && cp dist/Messages.apk dist/Phone.apk /tmp/out/ && cd /tmp/out
           git init -q -b apk
-          git add Messages.apk
+          git add *.apk
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK build ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" apk
 
@@ -41,7 +46,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: Messages-apk, path: apk }
+        with: { name: apks, path: apk }
       - name: Enable hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
