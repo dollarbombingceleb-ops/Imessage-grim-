@@ -10,6 +10,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.layout.onSizeChanged
+import dev.chrisbanes.haze.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
@@ -70,7 +75,7 @@ private fun BubbleBody(m: Msg, tail: Boolean, modifier: Modifier = Modifier) {
 @Composable
 fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack: () -> Unit,
          onCall: () -> Unit, onForward: (String) -> Unit, onChanged: () -> Unit,
-         dictated: String?, onDictated: () -> Unit, onMic: () -> Unit) {
+         dictated: String?, onDictated: () -> Unit, onMic: () -> Unit, onInfo: () -> Unit) {
     val c = LocalColors.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -94,6 +99,15 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
     var reply by remember { mutableStateOf<Msg?>(null) }
     var selected by remember { mutableStateOf<Set<Long>?>(null) }
     val list = rememberLazyListState()
+    val haze = remember { HazeState() }
+    val density = LocalDensity.current
+    var headerHeight by remember { mutableStateOf(80.dp) }
+    var bottomHeight by remember { mutableStateOf(60.dp) }
+    var details by remember { mutableStateOf<Msg?>(null) }
+    val away by remember { derivedStateOf { list.firstVisibleItemIndex > 3 } }
+    val scope = rememberCoroutineScope()
+    val glassStyle = HazeStyle(backgroundColor = c.bg, tints = listOf(HazeTint(c.glass.copy(alpha = 0.62f))),
+        blurRadius = 24.dp, noiseFactor = 0f)
 
     fun update(v: TextFieldValue) { field = v; prefs.setDraft(address, v.text) }
     fun apply(e: Edit) = update(TextFieldValue(e.text, TextRange(e.cursor)))
@@ -114,6 +128,7 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
         Repo.markRead(context, thread)
         Notifier.cancel(context, thread)
     }
+    LaunchedEffect(bottomHeight) { if (list.firstVisibleItemIndex <= 1) list.scrollToItem(0) }
     LaunchedEffect(dictated) { if (dictated != null) { type(dictated); onDictated() } }
     LaunchedEffect(system) { if (system) { focus.clearFocus(); delay(80); requester.requestFocus() } }
     BackHandler(typing) { focus.clearFocus() }
@@ -122,23 +137,9 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
 
     Box {
         // Blur needs Android 12; older phones get the dimmed overlay only.
-        Column(Modifier.fillMaxSize().then(if (focused != null) Modifier.blur(18.dp) else Modifier)) {
-            Box(Modifier.fillMaxWidth().glass()) {
-                Row(Modifier.align(Alignment.CenterStart).clickable(onClick = onBack).padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Glyph.BACK, c.blue, 26)
-                    if (unread > 0) Box(Modifier.background(c.blue, CircleShape).padding(8.dp, 1.dp)) {
-                        T("$unread", 14, Color.White, FontWeight.SemiBold)
-                    }
-                }
-                Column(Modifier.align(Alignment.Center).padding(72.dp, 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Avatar(contact, 48)
-                    T(contact.name, 13, lines = 1)
-                }
-                Box(Modifier.align(Alignment.CenterEnd).clickable(onClick = onCall).padding(16.dp)) { Icon(Glyph.PHONE, c.blue, 26) }
-            }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, reverseLayout = true,
-                contentPadding = PaddingValues(10.dp)) {
+        Box(Modifier.fillMaxSize().then(if (focused != null) Modifier.blur(18.dp) else Modifier)) {
+            LazyColumn(Modifier.fillMaxSize().hazeSource(haze).background(c.bg), list, reverseLayout = true,
+                contentPadding = PaddingValues(start = 10.dp, end = 10.dp, top = headerHeight + 8.dp, bottom = bottomHeight + 4.dp)) {
                 itemsIndexed(messages, key = { _, m -> m.id }) { i, m ->
                     val older = messages.getOrNull(i + 1)
                     val newer = messages.getOrNull(i - 1)
@@ -174,6 +175,23 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
                     }
                 }
             }
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().hazeEffect(haze, glassStyle)
+                .onSizeChanged { headerHeight = with(density) { it.height.toDp() } }) {
+                Row(Modifier.align(Alignment.CenterStart).clickable(onClick = onBack).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Glyph.BACK, c.blue, 26)
+                    if (unread > 0) Box(Modifier.background(c.blue, CircleShape).padding(8.dp, 1.dp)) {
+                        T("$unread", 14, Color.White, FontWeight.SemiBold)
+                    }
+                }
+                Column(Modifier.align(Alignment.Center).padding(72.dp, 6.dp).clickable(onClick = onInfo), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Avatar(contact, 48)
+                    T(contact.name + " ›", 13, lines = 1)
+                }
+                Box(Modifier.align(Alignment.CenterEnd).clickable(onClick = onCall).padding(16.dp)) { Icon(Glyph.PHONE, c.blue, 26) }
+            }
+            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().hazeEffect(haze, glassStyle)
+                .onSizeChanged { bottomHeight = with(density) { it.height.toDp() } }) {
             error?.let { T(it, 13, Color.Red, modifier = Modifier.padding(12.dp, 4.dp)) }
             val chosen = selected
             if (chosen != null) Row(Modifier.fillMaxWidth().glass(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -220,6 +238,11 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
                     onDelete = { apply(backspace(field.text, field.selection.start, field.selection.end)) },
                     onGlobe = { system = true }, onMic = onMic)
             }
+            }
+            if (away) Box(Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = bottomHeight + 10.dp).size(38.dp)
+                .glass(19.dp).clickable { scope.launch { list.animateScrollToItem(0) } }, contentAlignment = Alignment.Center) {
+                T("↓", 20, c.blue, FontWeight.Bold)
+            }
         }
 
         focused?.let { m ->
@@ -243,6 +266,13 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
                         T(label, 17, color, modifier = Modifier.fillMaxWidth().clickable { close(); action() }.padding(20.dp, 12.dp))
                     item("Reply") { reply = m }
                     item("Forward") { onForward(m.body) }
+                    item("Info") { details = m }
+                    android.util.Patterns.WEB_URL.toRegex().find(m.body)?.value?.let { url ->
+                        item("Open Link") {
+                            runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(if ("://" in url) url else "https://$url"))) }
+                        }
+                    }
                     item("Copy") { clipboard.setText(AnnotatedString(m.body)) }
                     item(if (prefs.starred(m.id)) "Unstar" else "Star") { prefs.toggleStar(m.id); marks++ }
                     item("Delete", Color(0xFFFF453A)) { Repo.delete(context, m.id); onChanged() }
@@ -253,6 +283,19 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
             }
         }
         if (confetti > 0) Confetti(confetti)
+        details?.let { m ->
+            val full = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(m.date))
+            val state = when {
+                !m.outgoing -> "Received"
+                m.type == Sms.MESSAGE_TYPE_FAILED -> "Not delivered"
+                m.status == Sms.STATUS_COMPLETE -> "Delivered"
+                m.type == Sms.MESSAGE_TYPE_SENT -> "Sent, no delivery report"
+                else -> "Sending"
+            }
+            AlertDialog(onDismissRequest = { details = null }, title = { androidx.compose.material3.Text("Message Details") },
+                text = { androidx.compose.material3.Text("$state\n$full\n${m.body.length} characters") },
+                confirmButton = { TextButton({ details = null }) { androidx.compose.material3.Text("OK") } })
+        }
     }
 }
 

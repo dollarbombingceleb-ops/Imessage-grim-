@@ -19,7 +19,7 @@ private data class Skin(val panel: Color, val key: Color, val special: Color, va
 
 @Composable
 fun IosKeyboard(capital: Boolean, haptics: Boolean, suggestions: List<String>, onSuggestion: (String) -> Unit,
-                onText: (String) -> Unit, onDelete: () -> Unit, onGlobe: () -> Unit, onMic: () -> Unit) {
+                onText: (String) -> Unit, onDelete: () -> Unit, onGlobe: () -> Unit, onMic: (() -> Unit)?) {
     val c = LocalColors.current
     val skin = if (c == Dark) Skin(Color(0xFF2B2B2D), Color(0xFF6A6A6C), Color(0xFF464648), Color.Transparent)
     else Skin(Color(0xFFE9EAEF), Color.White, Color.White, Color(0xFFD6D7DC))
@@ -78,7 +78,7 @@ fun IosKeyboard(capital: Boolean, haptics: Boolean, suggestions: List<String>, o
         }
         Row(Modifier.fillMaxWidth().padding(26.dp, 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Icon(Glyph.GLOBE, c.text, 28, Modifier.clickable(onClick = onGlobe))
-            Icon(Glyph.MIC, c.text, 28, Modifier.clickable(onClick = onMic))
+            if (onMic != null) Icon(Glyph.MIC, c.text, 28, Modifier.clickable(onClick = onMic))
         }
     }
 }

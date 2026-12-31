@@ -30,6 +30,10 @@ class Prefs(c: Context) {
     fun setDraft(a: String, v: String) = p.edit().putString("draft_$a", v).apply()
     fun pinned(t: Long) = p.getBoolean("pin_$t", false)
     fun togglePin(t: Long) = p.edit().putBoolean("pin_$t", !pinned(t)).apply()
+    fun muted(t: Long) = p.getBoolean("mute_$t", false)
+    fun setMuted(t: Long, v: Boolean) = p.edit().putBoolean("mute_$t", v).apply()
+    fun photo(a: String) = p.getString("photo_$a", null)
+    fun setPhoto(a: String, v: String?) = p.edit().putString("photo_$a", v).apply()
     fun starred(id: Long) = p.getBoolean("star_$id", false)
     fun toggleStar(id: Long) = p.edit().putBoolean("star_$id", !starred(id)).apply()
     fun reaction(id: Long) = p.getString("react_$id", null)
@@ -48,6 +52,8 @@ object Repo {
                 if (it.moveToFirst()) result = Contact(it.getString(0) ?: address, it.getString(1)?.let(Uri::parse))
             }
         }
+        // A photo chosen inside this app wins over the contact's photo.
+        Prefs(c).photo(address)?.let { result = result.copy(photo = Uri.parse(it)) }
         result
     }
 

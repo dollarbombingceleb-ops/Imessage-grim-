@@ -153,12 +153,13 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Content(settingsChanged: () -> Unit) {
-        val all by produceState(emptyList<Msg>(), version) {
+        val loaded by produceState<List<Msg>?>(null, version) {
             value = withContext(Dispatchers.IO) {
                 Repo.messages(this@MainActivity).onEach { Repo.contact(this@MainActivity, it.address) }
             }
         }
-        BackHandler(screen != "list") { screen = "list" }
+        val all = loaded ?: emptyList()
+        BackHandler(screen != "list") { screen = if (screen == "info") "chat" else "list" }
         Column {
             if (screen == "list" && version >= 0 && !Repo.isDefault(this@MainActivity))
                 Link("Set as default SMS app to send and receive. Note: picture and group MMS are not supported yet.", 14) { becomeDefault() }
@@ -170,10 +171,11 @@ class MainActivity : ComponentActivity() {
                     "chat" -> Chat(address, all, prefs, initial, { screen = "list" },
                         { startSafely(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", address, null))) },
                         { initial = it; number = ""; screen = "new" }, { version++ },
-                        dictated, { dictated = null }, { dictate() })
+                        dictated, { dictated = null }, { dictate() }, { screen = "info" })
+                    "info" -> ContactInfo(address, prefs, { screen = "chat" }, { screen = "list"; version++ }, { version++ })
                     "new" -> NewMessage()
                     "settings" -> Settings(settingsChanged)
-                    else -> ConversationList(all, prefs, { address = it; initial = ""; screen = "chat" },
+                    else -> ConversationList(all, loaded == null, prefs, { address = it; initial = ""; screen = "chat" },
                         { initial = ""; number = ""; screen = "new" }, { screen = "settings" }, { version++ })
                 }
             }
@@ -225,8 +227,16 @@ class MainActivity : ComponentActivity() {
                     startSafely(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
                 }
+                Link("Turn on the iPhone-style keyboard for all apps") {
+                    startSafely(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
+                }
+                Link("Choose keyboard") {
+                    (getSystemService(android.view.inputmethod.InputMethodManager::class.java)).showInputMethodPicker()
+                }
+                T("Why permissions: SMS to send, receive and show your texts; Contacts for names and photos; Notifications to alert you. This app has no internet permission.",
+                    13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
                 Link("Grant permissions") { askPermissions() }
-                T("Messages 0.3. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
+                T("Messages 0.4. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
                     13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
             }
         }

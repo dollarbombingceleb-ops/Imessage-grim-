@@ -66,7 +66,7 @@ class SmsReceiver : BroadcastReceiver() {
             put(Sms.ADDRESS, address); put(Sms.BODY, body); put(Sms.DATE, System.currentTimeMillis())
             put(Sms.READ, 0); put(Sms.SEEN, 0); put(Sms.THREAD_ID, thread)
         })
-        Notifier.show(c, address, thread, body)
+        if (!Prefs(c).muted(thread)) Notifier.show(c, address, thread, body)
     }
 }
 
