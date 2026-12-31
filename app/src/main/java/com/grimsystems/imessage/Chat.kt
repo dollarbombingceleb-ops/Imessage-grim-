@@ -13,6 +13,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import dev.chrisbanes.haze.*
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.*
@@ -224,7 +226,9 @@ fun Chat(address: String, all: List<Msg>, prefs: Prefs, initial: String, onBack:
                         Icon(Glyph.MIC, c.secondary, 22)
                     } else Box(Modifier.padding(4.dp).size(32.dp).clip(CircleShape).background(c.blue)
                         .combinedClickable(onClick = { send(false) }, onLongClick = { send(true) }),
-                        contentAlignment = Alignment.Center) { Icon(Glyph.SEND, Color.White, 22) }
+                        contentAlignment = Alignment.Center) {
+                        Icon(Glyph.SEND, Color.White, 22, Modifier.semantics { contentDescription = "Send" })
+                    }
                 }
             }
             if (prefs.iosKeyboard && typing && !system && selected == null) {

@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -211,33 +212,49 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Link("‹ Messages") { screen = "list" }
                 T("Settings", 34, weight = FontWeight.Bold, modifier = Modifier.padding(16.dp))
-                Link("Appearance: ${listOf("Automatic", "Light", "Dark")[prefs.theme]}") { prefs.theme = (prefs.theme + 1) % 3; done() }
+                @Composable
+                fun group(title: String, content: @Composable ColumnScope.() -> Unit) {
+                    T(title, 13, LocalColors.current.secondary, modifier = Modifier.padding(start = 32.dp, top = 10.dp))
+                    Column(Modifier.fillMaxWidth().padding(16.dp, 6.dp).glass(24.dp), content = content)
+                }
+                @Composable
+                fun row(label: String, value: String = "›", action: () -> Unit) =
+                    Row(Modifier.fillMaxWidth().clickable(onClick = action).padding(18.dp, 14.dp)) {
+                        T(label, modifier = Modifier.weight(1f))
+                        T(value, color = LocalColors.current.secondary)
+                    }
                 @Composable
                 fun toggle(label: String, on: Boolean, set: (Boolean) -> Unit) =
-                    Row(Modifier.fillMaxWidth().padding(16.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(18.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         T(label, modifier = Modifier.weight(1f))
-                        Switch(on, { set(it); done() })
+                        Switch(on, { set(it); done() }, colors = SwitchDefaults.colors(
+                            checkedTrackColor = Color(0xFF34C759), checkedThumbColor = Color.White))
                     }
-                toggle("iPhone-style keyboard", prefs.iosKeyboard) { prefs.iosKeyboard = it }
-                toggle("iPhone-style status bar", prefs.iosStatusBar) { prefs.iosStatusBar = it }
-                toggle("Keyboard haptics", prefs.haptics) { prefs.haptics = it }
-                toggle("Hide notification previews", prefs.hidePreviews) { prefs.hidePreviews = it }
-                toggle("App lock (screen lock)", prefs.appLock) { prefs.appLock = it; unlocked = true }
-                Link("Notification sound and vibration") {
-                    startSafely(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                group("APPEARANCE") {
+                    row("Appearance", listOf("Automatic", "Light", "Dark")[prefs.theme]) { prefs.theme = (prefs.theme + 1) % 3; done() }
+                    toggle("iPhone-style status bar", prefs.iosStatusBar) { prefs.iosStatusBar = it }
                 }
-                Link("Turn on the iPhone-style keyboard for all apps") {
-                    startSafely(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))
+                group("KEYBOARD") {
+                    toggle("iPhone-style keyboard", prefs.iosKeyboard) { prefs.iosKeyboard = it }
+                    toggle("Keyboard haptics", prefs.haptics) { prefs.haptics = it }
+                    row("Use it in other apps") { startSafely(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
+                    row("Choose keyboard") {
+                        getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()
+                    }
                 }
-                Link("Choose keyboard") {
-                    (getSystemService(android.view.inputmethod.InputMethodManager::class.java)).showInputMethodPicker()
+                group("NOTIFICATIONS AND PRIVACY") {
+                    toggle("Hide previews", prefs.hidePreviews) { prefs.hidePreviews = it }
+                    toggle("App lock (screen lock)", prefs.appLock) { prefs.appLock = it; unlocked = true }
+                    row("Sounds and vibration") {
+                        startSafely(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+                    }
+                    row("Grant permissions") { askPermissions() }
                 }
-                T("Why permissions: SMS to send, receive and show your texts; Contacts for names and photos; Notifications to alert you. This app has no internet permission.",
-                    13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
-                Link("Grant permissions") { askPermissions() }
-                T("Messages 0.4. Sends standard SMS. It is not connected to Apple's iMessage network. Long-press Send for confetti.",
-                    13, LocalColors.current.secondary, modifier = Modifier.padding(16.dp))
+                T("SMS permission sends, receives and shows texts. Contacts adds names and photos. Notifications alerts you. This app has no internet permission.",
+                    13, LocalColors.current.secondary, modifier = Modifier.padding(32.dp, 8.dp))
+                T("Messages 0.4. Sends standard SMS and is not connected to Apple's iMessage network. Long-press Send for confetti.",
+                    13, LocalColors.current.secondary, modifier = Modifier.padding(32.dp, 8.dp))
             }
         }
     }

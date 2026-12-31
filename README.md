@@ -1,30 +1,36 @@
-# Messages (com.grimsystems.imessage), version 0.1
+# Messages 0.4 (com.grimsystems.imessage)
 
-## Build status
-**Not compiled and not run.** The authoring environment had no Android SDK.
-The first GitHub Actions run is the first real compile, so expect to fix errors.
+An iPhone-style SMS app for Android. It is not connected to Apple's iMessage.
 
-## Build the APK
-1. Put these files (including `.github`) in a GitHub repository.
-2. Open the Actions tab, then "Build APK".
-3. Download the `Messages-apk` artifact and install it (debug-signed).
+## Install on a phone
+1. Download `Messages.apk` from the latest Release.
+2. Open it and allow installs from your browser or file manager.
+3. Open Messages and tap the banner to make it the default SMS app.
+4. If Android blocks SMS access: Settings > Apps > Messages > menu > Allow restricted settings.
 
-Or open the folder in Android Studio and run `assembleDebug`.
+## Build with only a phone
+Every change pushed to `main` is built by GitHub Actions. Open Releases for the APK.
+To change one file, edit it on github.com in your browser and commit.
 
-## Written (untested on a device)
-SMS send/receive as default app, sent and delivery status, conversation list, search,
-pin, delete, swipe, contacts, chat bubbles, copy/forward/delete, local-only reactions,
-drafts, confetti, notifications with inline reply, light/dark, app lock,
-iPhone-style keyboard with numbers, symbols and a small emoji page.
+`Messages.apk` is the release build (signed with a debug key, not for an app store).
+`Messages-debug.apk` is the debug build.
 
-## Not written yet
-- MMS (pictures, video, audio, group messages). **Incoming MMS is not saved**, so do not
-  use this as your main SMS app.
-- Attachments, camera, voice notes, media viewer
-- Internet messaging, accounts, sync, typing indicators, read receipts (needs a server)
-- Group chats
-- Autocorrect and predictive text
-- Balloons, invisible ink, other effects
-- Message editing and multi-select (SMS cannot edit a sent message)
-- True backdrop blur, separate in-app PIN, storage management
-- Dual-SIM selection
+## Features
+SMS send and receive with sent and delivery status, inbox with search, Edit mode, bulk delete,
+pinned grid, contact info, block, hide alerts, custom photo, reactions and stars (this phone only),
+reply quote, forward, copy, delete, message details, drafts, voice typing, confetti,
+notifications with inline reply, app lock, light and dark, blur in conversations,
+iPhone-style keyboard in the app and as an optional system keyboard.
+
+## Not available, and why
+- iMessage, typing indicators, read receipts: SMS has none, and Apple's network is closed.
+- Editing or unsending a message: SMS cannot recall what was sent.
+- Pictures, attachments, voice messages, group chats: need MMS, which is not written yet.
+  **Incoming MMS is not saved.**
+- FaceTime-style video: needs a calling service.
+- Apple's SF font and icons: not licensed for this, so system font and original icons are used.
+- Autocorrect, dual-SIM choice: not written yet.
+
+## Testing
+CI runs unit tests, then installs the release APK on an Android 14 emulator and saves screenshots
+to the `screens` branch. It has not been tested on an itel City 100 or with a real carrier.
